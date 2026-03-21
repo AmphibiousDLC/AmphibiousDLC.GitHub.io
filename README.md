@@ -1,303 +1,251 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Wooly Warfare</title>
-
-<style>
-html,body{margin:0;overflow:hidden;touch-action:none;font-family:sans-serif;}
-#menu{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:10;}
-.btn{background:#fff;border:2px solid #777;border-radius:8px;padding:6px;width:220px;}
-.btn.selected{border-color:orange;background:#fff3dd;}
-#ui{position:absolute;right:10px;bottom:10px;background:#fff;padding:8px;border-radius:8px;z-index:10;}
-</style>
+  <title>AI Builder Ultimate</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; color: white; font-family: Arial, sans-serif; }
+    #title {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 32px;
+      font-weight: bold;
+      color: #fff;
+      user-select: none;
+    }
+    #title sup {
+      font-size: 12px;
+      vertical-align: top;
+      cursor: help;
+    }
+    #ui {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      width: 340px;
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+    }
+  </style>
 </head>
 <body>
 
-<div id="menu">
- <div class="btn selected" data-t="Woole">Woole 🧶 10</div>
- <div class="btn" data-t="Ram">Ram 🧶 25</div>
- <div class="btn" data-t="Grazer">Grazer 🧶 100</div>
- <div class="btn" data-t="WoolPen">Wool Pen 🧶 80</div>
- <div class="btn" data-t="Goat">Goat 🧶 500</div>
- <div class="btn" data-t="Pink">Pink Sheep 🧶 1000</div>
+<!-- TITLE -->
+<div id="title">
+  LCAI<sup title="Leo’s Creative Artificial Intelligence™">™</sup>
 </div>
 
+<!-- INPUT UI -->
 <div id="ui">
- 🧶 Wool: <span id="wool">50</span><br>
- 🔁 Round: <span id="round">0</span><br>
- <button id="start">Start Round</button>
+  <input id="command" placeholder="e.g. blue cylinder a1 layer 2" />
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+
 <script>
-/* ================= SCENE ================= */
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x87ceeb);
+// ============================
+// SCENE SETUP
+// ============================
+const scene = new THREE.Scene();
 
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,500);
-camera.position.set(45,55,65);
-camera.lookAt(0,0,0);
+const camera = new THREE.PerspectiveCamera(
+  75, window.innerWidth / window.innerHeight, 0.1, 1000
+);
+camera.position.set(6, 12, 12);
+camera.lookAt(3.5, 0, 3.5);
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(devicePixelRatio);
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff,1));
 
-/* ================= MATERIALS ================= */
-const M={
- grass:new THREE.MeshBasicMaterial({color:0x2f7a3a}),
- path:new THREE.MeshBasicMaterial({color:0x8b6b3e}),
- wool:new THREE.MeshBasicMaterial({color:0xdddddd}),
- goat:new THREE.MeshBasicMaterial({color:0xc8b07a}),
- dark:new THREE.MeshBasicMaterial({color:0x444444}),
- enemy:new THREE.MeshBasicMaterial({color:0xcc3333}),
- fast:new THREE.MeshBasicMaterial({color:0x3366ff}),
- tank:new THREE.MeshBasicMaterial({color:0x992222}),
- pink:new THREE.MeshBasicMaterial({color:0xff66cc}),
- orb:new THREE.MeshBasicMaterial({color:0x33ff33}),
- pen:new THREE.MeshBasicMaterial({color:0x8b5a2b}),
- horn:new THREE.MeshBasicMaterial({color:0x8b5a2b}),
- crown:new THREE.MeshBasicMaterial({color:0xffb300})
-};
+// LIGHT
+const light = new THREE.DirectionalLight(0xffffff, 1);
+light.position.set(10, 15, 10);
+scene.add(light);
 
-/* ================= MAP ================= */
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),M.grass);
-ground.rotation.x=-Math.PI/2;
-scene.add(ground);
+// ============================
+// GRID SETUP (8x8, shifted left/back)
+// ============================
+const gridSize = 8;
+const letters = "abcdefgh".split("");
+const gridOffsetX = -1;
+const gridOffsetZ = -1;
 
-/* ================= PATH ================= */
-const path=[
- new THREE.Vector3(-70,0,-40),
- new THREE.Vector3(-70,0,20),
- new THREE.Vector3(40,0,20),
- new THREE.Vector3(40,0,60)
-];
-
-const pathTiles=[];
-for(let i=0;i<path.length-1;i++){
- const a=path[i],b=path[i+1];
- const len=a.distanceTo(b);
- for(let j=0;j<len/4;j++){
-  const t=new THREE.Mesh(new THREE.BoxGeometry(4,0.2,4),M.path);
-  t.position.copy(a.clone().lerp(b,j/(len/4)));
-  t.position.y=0.1;
-  scene.add(t);
-  pathTiles.push(t);
- }
+for (let x = 0; x < gridSize; x++) {
+  for (let z = 0; z < gridSize; z++) {
+    const tile = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        color: (x + z) % 2 ? 0x333333 : 0x555555,
+        side: THREE.DoubleSide
+      })
+    );
+    tile.rotation.x = Math.PI / 2;
+    tile.position.set(x + gridOffsetX, 0, z + gridOffsetZ);
+    scene.add(tile);
+  }
 }
 
-/* ================= BASE SHEEP ================= */
-function baseSheep(mat){
- const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.SphereGeometry(1.3,12,12),mat);
- body.position.y=1.4; g.add(body);
- const face=new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.6),M.dark);
- face.position.set(0,1.4,1.2); g.add(face);
- for(let x of[-.5,.5])for(let z of[-.5,.5]){
-  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.8),M.dark);
-  leg.position.set(x,.4,z); g.add(leg);
- }
- return g;
+// ============================
+// LABELS
+// ============================
+function makeText(text) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  ctx.font = "28px Arial";
+  ctx.fillStyle = "white";
+  ctx.fillText(text, 10, 40);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
+  sprite.scale.set(1.5, 0.7, 1);
+  return sprite;
 }
 
-/* ================= HORNS ================= */
-function addRamHorns(g){
- [-1,1].forEach(s=>{
-  const h=new THREE.Mesh(new THREE.TorusGeometry(.55,.18,10,20),M.horn);
-  h.rotation.y=Math.PI/2;
-  h.position.set(.95*s,2,0);
-  g.add(h);
- });
-}
-function addGoatHorns(g){
- [-1,1].forEach(s=>{
-  const h=new THREE.Mesh(new THREE.TorusGeometry(1,.28,12,24),M.horn);
-  h.rotation.y=Math.PI/2;
-  h.position.set(1.25*s,2.4,0);
-  g.add(h);
- });
-}
-
-/* ================= TOWERS ================= */
-const limits={Woole:10,Ram:4,Grazer:3,WoolPen:3,Goat:2,Pink:1};
-const placed={Woole:0,Ram:0,Grazer:0,WoolPen:0,Goat:0,Pink:0};
-
-function Woole(){const g=baseSheep(M.wool);g.damage=6;g.range=12;return g;}
-function Ram(){const g=baseSheep(M.wool);addRamHorns(g);g.damage=12;g.range=14;return g;}
-function Goat(){const g=baseSheep(M.goat);addGoatHorns(g);g.damage=150;g.range=16;g.scale.set(1.2,1.2,1.2);return g;}
-
-function Grazer(){
- const g=new THREE.Group();
- const b=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.2,2.6),new THREE.MeshBasicMaterial({color:0x66cc66}));
- b.position.y=.6; g.add(b);
- const s=baseSheep(M.wool); s.scale.set(.5,.5,.5); s.position.y=1.6; g.add(s);
- g.damage=12; g.range=36; g.shoots=true; return g;
-}
-
-function WoolPen(){
- const g=new THREE.Group();
- const w=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,.8,12),M.pen);
- w.position.y=.4; g.add(w);
- const s=baseSheep(M.wool); s.scale.set(.4,.4,.4); s.position.y=1; g.add(s);
- g.support=true; g.timer=0; return g;
-}
-
-function Pink(){const g=baseSheep(M.pink); g.isPink=true; g.timer=0; return g;}
-
-const TOWERS={
- Woole:{cost:10,build:Woole},
- Ram:{cost:25,build:Ram},
- Grazer:{cost:100,build:Grazer},
- WoolPen:{cost:80,build:WoolPen},
- Goat:{cost:500,build:Goat},
- Pink:{cost:1000,build:Pink}
-};
-
-/* ================= UI ================= */
-let selected="Woole";
-document.querySelectorAll(".btn").forEach(b=>{
- b.onclick=()=>{
-  document.querySelectorAll(".btn").forEach(x=>x.classList.remove("selected"));
-  b.classList.add("selected");
-  selected=b.dataset.t;
- };
+letters.forEach((l, i) => {
+  let label = makeText(l.toUpperCase());
+  label.position.set(i + gridOffsetX, 0.1, -1 + gridOffsetZ);
+  scene.add(label);
 });
 
-/* ================= DOUBLE TAP PLACEMENT ================= */
-let wool=50;
-const towers=[],enemies=[],projectiles=[];
-const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
-let tapCount=0,tapTimer=null;
-
-renderer.domElement.addEventListener("pointerdown",e=>{
- tapCount++;
- if(tapCount===1){
-  tapTimer=setTimeout(()=>tapCount=0,300);
-  return;
- }
- clearTimeout(tapTimer); tapCount=0;
-
- if(placed[selected]>=limits[selected])return;
- if(wool<TOWERS[selected].cost)return;
-
- const r=renderer.domElement.getBoundingClientRect();
- mouse.x=((e.clientX-r.left)/r.width)*2-1;
- mouse.y=-((e.clientY-r.top)/r.height)*2+1;
- ray.setFromCamera(mouse,camera);
-
- const hit=ray.intersectObject(ground);
- if(!hit.length)return;
- for(const p of pathTiles)
-  if(p.position.distanceTo(hit[0].point)<3)return;
-
- wool-=TOWERS[selected].cost;
- document.getElementById("wool").textContent=wool;
-
- const t=TOWERS[selected].build();
- t.position.set(Math.round(hit[0].point.x),0,Math.round(hit[0].point.z));
- t.cooldown=0;
- placed[selected]++;
- towers.push(t);
- scene.add(t);
-});
-
-/* ================= ENEMIES ================= */
-function makeEnemy(type){
- let mat=M.enemy,hp=80,speed=.045;
- if(type==="fast"){mat=M.fast;hp=60;speed=.08}
- if(type==="tank"){mat=M.tank;hp=240;speed=.025}
- const g=baseSheep(mat);
- g.hp=hp; g.max=hp; g.speed=speed; g.i=0;
- const bar=new THREE.Mesh(new THREE.PlaneGeometry(2.5,.3),new THREE.MeshBasicMaterial({color:0x00ff00}));
- bar.position.y=3; g.add(bar); g.bar=bar;
- return g;
+for (let i = 0; i < gridSize; i++) {
+  let label = makeText((i + 1).toString());
+  label.position.set(-1 + gridOffsetX, 0.1, i + gridOffsetZ);
+  scene.add(label);
 }
 
-/* ================= ROUNDS ================= */
-let round=0,queue=[],spawning=false,spawnTimer=0;
-document.getElementById("start").onclick=()=>{
- if(spawning||enemies.length)return;
- round++; document.getElementById("round").textContent=round;
- queue=[];
- queue.push(...Array(6+round).fill("normal"));
- if(round>=5)queue.push(...Array(round-4).fill("fast"));
- if(round>=10)queue.push(...Array(round-9).fill("tank"));
- queue.sort(()=>Math.random()-.5);
- spawning=true;
-};
-
-/* ================= LOOP ================= */
-function animate(){
- requestAnimationFrame(animate);
-
- if(spawning&&queue.length){
-  spawnTimer++;
-  if(spawnTimer>40){
-   spawnTimer=0;
-   const e=makeEnemy(queue.shift());
-   e.position.copy(path[0]);
-   enemies.push(e);
-   scene.add(e);
-   if(!queue.length)spawning=false;
+// ============================
+// SHAPES
+// ============================
+function createShape(type) {
+  switch(type) {
+    case "sphere": return new THREE.SphereGeometry(0.4, 16, 16);
+    case "cylinder": return new THREE.CylinderGeometry(0.4, 0.4, 0.8, 16);
+    case "rectangle":
+    case "cuboid": return new THREE.BoxGeometry(1.2, 0.6, 0.8);
+    case "pyramid":
+    case "triangle": return new THREE.ConeGeometry(0.5, 0.8, 4);
+    case "diamond": return new THREE.OctahedronGeometry(0.5);
+    case "kite":
+      const kite = new THREE.Shape();
+      kite.moveTo(0, 0.6);
+      kite.lineTo(0.4, 0);
+      kite.lineTo(0, -0.6);
+      kite.lineTo(-0.4, 0);
+      kite.lineTo(0, 0.6);
+      return new THREE.ExtrudeGeometry(kite, { depth: 0.3, bevelEnabled: false });
+    case "star":
+      const star = new THREE.Shape();
+      star.moveTo(0, 0.5);
+      star.lineTo(0.2, 0.2);
+      star.lineTo(0.5, 0.2);
+      star.lineTo(0.25, 0);
+      star.lineTo(0.35, -0.4);
+      star.lineTo(0, -0.2);
+      star.lineTo(-0.35, -0.4);
+      star.lineTo(-0.25, 0);
+      star.lineTo(-0.5, 0.2);
+      star.lineTo(-0.2, 0.2);
+      star.lineTo(0, 0.5);
+      return new THREE.ExtrudeGeometry(star, { depth: 0.3, bevelEnabled: false });
+    default: return new THREE.BoxGeometry(0.8, 0.8, 0.8);
   }
- }
+}
 
- enemies.forEach(e=>{
-  const n=path[e.i+1];
-  if(!n)return;
-  e.lookAt(n.x,1.4,n.z);
-  const d=n.clone().sub(e.position);
-  if(d.length()<.5)e.i++;
-  e.position.add(d.normalize().multiplyScalar(e.speed));
-  e.bar.scale.x=e.hp/e.max;
- });
+// ============================
+// COLORS
+// ============================
+function getColor(text) {
+  let hexMatch = text.match(/#([0-9a-f]{6})/i);
+  if (hexMatch) return parseInt(hexMatch[1], 16);
 
- towers.forEach(t=>{
-  if(t.support){
-   t.timer++;
-   if(t.timer>900){t.timer=0;wool+=20;document.getElementById("wool").textContent=wool;}
-   return;
+  const colors = {
+    red: 0xff0000,
+    blue: 0x0000ff,
+    green: 0x00ff00,
+    yellow: 0xffff00,
+    purple: 0x800080,
+    pink: 0xff69b4,
+    orange: 0xff8800,
+    white: 0xffffff,
+    black: 0x000000,
+    cyan: 0x00ffff
+  };
+
+  for (let c in colors) if (text.includes(c)) return colors[c];
+  return 0xffffff;
+}
+
+// ============================
+// COMMAND PARSER WITH LAYERS
+// ============================
+function parseCommand(text) {
+  text = text.toLowerCase();
+
+  let pos = text.match(/([a-h])(1[0-8]|[1-8])/);
+  if (!pos) return null;
+
+  let x = letters.indexOf(pos[1]);
+  let z = parseInt(pos[2]) - 1;
+
+  let shape = "cube";
+  if (text.includes("sphere")) shape = "sphere";
+  else if (text.includes("cylinder")) shape = "cylinder";
+  else if (text.includes("rectangle") || text.includes("cuboid")) shape = "rectangle";
+  else if (text.includes("pyramid") || text.includes("triangle")) shape = "pyramid";
+  else if (text.includes("diamond")) shape = "diamond";
+  else if (text.includes("kite")) shape = "kite";
+  else if (text.includes("star")) shape = "star";
+
+  let color = getColor(text);
+
+  let layerMatch = text.match(/layer (\d+)/);
+  let layer = layerMatch ? parseInt(layerMatch[1]) : 1;
+
+  return { x, z, shape, color, layer };
+}
+
+// ============================
+// SPAWN OBJECT
+// ============================
+function spawn(obj) {
+  const mesh = new THREE.Mesh(
+    createShape(obj.shape),
+    new THREE.MeshStandardMaterial({ color: obj.color })
+  );
+
+  const yPos = 0.5 + (obj.layer - 1);
+  mesh.position.set(obj.x + gridOffsetX, yPos, obj.z + gridOffsetZ);
+  scene.add(mesh);
+}
+
+// ============================
+// INPUT HANDLER
+// ============================
+document.getElementById("command").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    let cmd = e.target.value;
+    e.target.value = "";
+
+    let result = parseCommand(cmd);
+    if (result) spawn(result);
+    else alert("Try: 'orange rectangle a1 layer 2'");
   }
-  if(t.cooldown>0)t.cooldown--;
-  const target=enemies.find(e=>e.position.distanceTo(t.position)<t.range);
-  if(target&&t.cooldown===0){
-   t.lookAt(target.position);
-   if(t.shoots){
-    const o=new THREE.Mesh(new THREE.SphereGeometry(.25,8,8),M.orb);
-    o.position.copy(t.position).y=1.5;
-    o.target=target; o.damage=t.damage;
-    projectiles.push(o); scene.add(o);
-   }else target.hp-=t.damage;
-   t.cooldown=40;
-  }
- });
+});
 
- projectiles.forEach((p,i)=>{
-  if(!p.target||p.target.hp<=0){scene.remove(p);projectiles.splice(i,1);return;}
-  const d=p.target.position.clone().sub(p.position);
-  if(d.length()<.5){p.target.hp-=p.damage;scene.remove(p);projectiles.splice(i,1);}
-  else p.position.add(d.normalize().multiplyScalar(.6));
- });
-
- for(let i=enemies.length-1;i>=0;i--){
-  if(enemies[i].hp<=0){
-   wool+=5; document.getElementById("wool").textContent=wool;
-   scene.remove(enemies[i]); enemies.splice(i,1);
-  }
- }
-
- renderer.render(scene,camera);
+// ============================
+// ANIMATION LOOP
+// ============================
+function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
 }
 animate();
-
-window.addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
-});
 </script>
+
 </body>
 </html>
